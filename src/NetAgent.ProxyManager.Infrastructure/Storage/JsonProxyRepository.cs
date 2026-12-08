@@ -67,13 +67,7 @@ public sealed class JsonProxyRepository : IProxyRepository
 
     private async Task<List<ProxyStorageRecord>> ReadRecordsAsync(string filePath, CancellationToken cancellationToken)
     {
-        if (!File.Exists(filePath))
-        {
-            return [];
-        }
-
-        await using var stream = File.OpenRead(filePath);
-        return await JsonSerializer.DeserializeAsync<List<ProxyStorageRecord>>(stream, SerializerOptions, cancellationToken) ?? [];
+        return await JsonFileStore.ReadAsync<List<ProxyStorageRecord>>(filePath, SerializerOptions, cancellationToken) ?? [];
     }
 
     private static async Task WriteRecordsAsync(
@@ -81,9 +75,7 @@ public sealed class JsonProxyRepository : IProxyRepository
         IReadOnlyCollection<ProxyStorageRecord> records,
         CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
-        await using var stream = File.Create(filePath);
-        await JsonSerializer.SerializeAsync(stream, records, SerializerOptions, cancellationToken);
+        await JsonFileStore.WriteAsync(filePath, records, SerializerOptions, cancellationToken);
     }
 
     private ProxyServer ToProxyServer(ProxyStorageRecord record) =>
