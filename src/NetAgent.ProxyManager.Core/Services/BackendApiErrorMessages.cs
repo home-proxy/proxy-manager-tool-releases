@@ -28,13 +28,21 @@ public static class BackendApiErrorMessages
 
     public static bool IsConnectionFailure(Exception exception)
     {
+        // HttpClient reports both its own Timeout and the handler's ConnectTimeout as a
+        // TaskCanceledException wrapping a TimeoutException. That is the server being unreachable,
+        // not a cancellation the user asked for.
         if (exception is OperationCanceledException)
         {
-            return false;
+            return HasTimeoutCause(exception);
         }
 
         for (var current = exception; current is not null; current = current.InnerException)
         {
+            if (current is TimeoutException)
+            {
+                return true;
+            }
+
             if (current is HttpRequestException http)
             {
                 if (http.StatusCode is not null)
@@ -49,6 +57,19 @@ public static class BackendApiErrorMessages
             }
 
             if (current is SocketException or IOException)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasTimeoutCause(Exception exception)
+    {
+        for (var current = exception.InnerException; current is not null; current = current.InnerException)
+        {
+            if (current is TimeoutException)
             {
                 return true;
             }

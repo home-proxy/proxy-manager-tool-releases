@@ -24,25 +24,17 @@ public sealed class JsonAppSettingsRepository(
         try
         {
             paths.EnsureDirectories();
-            if (File.Exists(paths.SettingsFilePath))
+            var settings = await JsonFileStore.ReadAsync<AppSettings>(paths.SettingsFilePath, SerializerOptions, cancellationToken);
+            if (settings is not null)
             {
-                await using var stream = new FileStream(
-                    paths.SettingsFilePath,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.ReadWrite);
-                var settings = await JsonSerializer.DeserializeAsync<AppSettings>(stream, SerializerOptions, cancellationToken);
-                if (settings is not null)
+                settings.DataGridColumnVisibility ??= [];
+                settings.ProfileOutputDirectory = ExpandPath(settings.ProfileOutputDirectory);
+                if (!Enum.IsDefined(settings.ProxyRestartConfirmationPreference))
                 {
-                    settings.DataGridColumnVisibility ??= [];
-                    settings.ProfileOutputDirectory = ExpandPath(settings.ProfileOutputDirectory);
-                    if (!Enum.IsDefined(settings.ProxyRestartConfirmationPreference))
-                    {
-                        settings.ProxyRestartConfirmationPreference = ProxyRestartConfirmationPreference.Ask;
-                    }
-
-                    return settings;
+                    settings.ProxyRestartConfirmationPreference = ProxyRestartConfirmationPreference.Ask;
                 }
+
+                return settings;
             }
 
             var defaults = proxifierOptions.Value;
@@ -89,6 +81,8 @@ public sealed class JsonAppSettingsRepository(
                     FileShare.None))
                 {
                     await JsonSerializer.SerializeAsync(stream, settings, SerializerOptions, cancellationToken);
+                    // Without this the rename can reach the disk before the data does.
+                    stream.Flush(flushToDisk: true);
                 }
 
                 File.Move(tempPath, paths.SettingsFilePath, overwrite: true);

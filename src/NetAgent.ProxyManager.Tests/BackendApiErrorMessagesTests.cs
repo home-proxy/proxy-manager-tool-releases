@@ -42,4 +42,24 @@ public sealed class BackendApiErrorMessagesTests
         message.Should().Be(BackendApiErrorMessages.ConnectionFailedMessage);
         BackendApiErrorMessages.IsConnectionFailure(exception).Should().BeTrue();
     }
+
+    [Fact]
+    public void GetFriendlyMessage_ShouldTreatAConnectTimeoutAsAConnectionFailure()
+    {
+        // The shape SocketsHttpHandler.ConnectTimeout and HttpClient.Timeout both produce.
+        var exception = new TaskCanceledException(
+            "The operation was canceled.",
+            new TimeoutException("A connection could not be established within the configured ConnectTimeout."));
+
+        var message = BackendApiErrorMessages.GetFriendlyMessage(exception);
+
+        message.Should().Be(BackendApiErrorMessages.ConnectionFailedMessage);
+        BackendApiErrorMessages.IsConnectionFailure(exception).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsConnectionFailure_ShouldNotTreatACallerCancellationAsAConnectionFailure()
+    {
+        BackendApiErrorMessages.IsConnectionFailure(new OperationCanceledException()).Should().BeFalse();
+    }
 }

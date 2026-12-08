@@ -29,20 +29,13 @@ public sealed class JsonApplicationRuleRepository : IApplicationRuleRepository
     {
         var filePath = await GetFilePathAsync(cancellationToken);
         await TryMigrateLegacyUserScopedRulesAsync(filePath, cancellationToken);
-        if (!File.Exists(filePath))
-        {
-            return [];
-        }
-
-        await using var stream = File.OpenRead(filePath);
-        return await JsonSerializer.DeserializeAsync<List<ApplicationRule>>(stream, SerializerOptions, cancellationToken) ?? [];
+        return await JsonFileStore.ReadAsync<List<ApplicationRule>>(filePath, SerializerOptions, cancellationToken) ?? [];
     }
 
     public async Task SaveAllAsync(IReadOnlyCollection<ApplicationRule> rules, CancellationToken cancellationToken)
     {
         var filePath = await GetFilePathAsync(cancellationToken);
-        await using var stream = File.Create(filePath);
-        await JsonSerializer.SerializeAsync(stream, rules, SerializerOptions, cancellationToken);
+        await JsonFileStore.WriteAsync(filePath, rules, SerializerOptions, cancellationToken);
     }
 
     private Task<string> GetFilePathAsync(CancellationToken cancellationToken)

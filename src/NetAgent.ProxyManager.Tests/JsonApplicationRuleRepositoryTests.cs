@@ -38,6 +38,39 @@ public sealed class JsonApplicationRuleRepositoryTests
     }
 
     [Fact]
+    public async Task Repository_ShouldSetAsideAZeroFilledFileAndKeepWorking()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "netagent-app-rule-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var paths = new AppDataPaths(root);
+            paths.EnsureDirectories();
+            // What a power cut during a save leaves behind.
+            await File.WriteAllBytesAsync(paths.ApplicationRulesFilePath, new byte[64]);
+            var repository = new JsonApplicationRuleRepository(paths);
+
+            (await repository.GetAllAsync(CancellationToken.None)).Should().BeEmpty();
+            Directory.GetFiles(root, "application-rules.json.corrupt-*").Should().ContainSingle();
+
+            await repository.SaveAllAsync(
+                [new ApplicationRule { ExecutableName = "chrome.exe" }],
+                CancellationToken.None);
+
+            (await repository.GetAllAsync(CancellationToken.None))
+                .Should()
+                .ContainSingle(rule => rule.ExecutableName == "chrome.exe");
+            Directory.GetFiles(root, "*.tmp").Should().BeEmpty();
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Repository_ShouldMigrateLegacyUserScopedApplicationRulesToMachineScopedFile()
     {
         var root = Path.Combine(Path.GetTempPath(), "netagent-app-rule-tests", Guid.NewGuid().ToString("N"));
