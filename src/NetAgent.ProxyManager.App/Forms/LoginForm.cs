@@ -4,6 +4,7 @@ using NetAgent.ProxyManager.App.Controls.Primitives;
 using NetAgent.ProxyManager.App.Theme;
 using NetAgent.ProxyManager.Core.Interfaces;
 using NetAgent.ProxyManager.Core.Models;
+using NetAgent.ProxyManager.Core.Services;
 
 namespace NetAgent.ProxyManager.App.Forms;
 
@@ -46,6 +47,7 @@ public sealed class LoginForm : Form
     private static readonly Regex WhitespaceRegex = new(@"\s+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private readonly IAuthService _authService;
+    private readonly IBackendConnectionProbe _connectionProbe;
     private readonly Panel _bodyPanel = new();
     private readonly Panel _content = new();
     private readonly Panel _fieldsHost = new();
@@ -105,9 +107,10 @@ public sealed class LoginForm : Form
 
     private AuthMode _mode = AuthMode.Login;
 
-    public LoginForm(IAuthService authService)
+    public LoginForm(IAuthService authService, IBackendConnectionProbe connectionProbe)
     {
         _authService = authService;
+        _connectionProbe = connectionProbe;
 
         Text = AppBranding.AppDisplayName;
         ClientSize = new Size(FormWidth, 560);
@@ -643,6 +646,10 @@ public sealed class LoginForm : Form
         {
             SetStatusError(UiFeedback.GetFriendlyErrorMessage(ex));
         }
+        catch (Exception ex) when (BackendApiErrorMessages.IsConnectionFailure(ex))
+        {
+            await ExplainConnectionFailureAsync();
+        }
         catch (Exception ex)
         {
             SetStatusError(FriendlyAuthMessage(
@@ -827,8 +834,30 @@ public sealed class LoginForm : Form
         return isValid;
     }
 
+    // The shared connection message talks about a session and a refresh button, neither of which
+    // exists here. Someone who cannot sign in needs to know what is blocking them, so the form finds
+    // out and says it, instead of leaving them to retype a password that was never checked.
+    private async Task ExplainConnectionFailureAsync()
+    {
+        SetStatusError(BackendConnectionMessages.ShortMessage);
+        SetBusy(true, "Đang kiểm tra kết nối...");
+        var diagnosis = await _connectionProbe.ProbeAsync(CancellationToken.None);
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        SetBusy(false);
+        UiFeedback.ShowWarning(this, BackendConnectionMessages.Describe(diagnosis), "Không kết nối được máy chủ");
+    }
+
     private string FriendlyAuthMessage(Exception exception, string fallback)
     {
+        if (BackendApiErrorMessages.IsConnectionFailure(exception))
+        {
+            return BackendConnectionMessages.ShortMessage;
+        }
+
         var message = UiFeedback.GetFriendlyErrorMessage(exception);
         return string.Equals(message, exception.Message, StringComparison.Ordinal) ? fallback : message;
     }

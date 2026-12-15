@@ -90,6 +90,7 @@ internal static class Program
                 services.AddSingleton<ChromeNetworkServiceWatcher>();
                 services.AddSingleton<ILoggerSanitizer, LoggerSanitizer>();
                 services.AddSingleton<FileLogger>();
+                services.AddSingleton<IBackendConnectionProbe, BackendConnectionProbe>();
 
                 services.AddTransient<MerchantHeaderHandler>();
                 services.AddTransient<BearerTokenHandler>();

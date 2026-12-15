@@ -530,6 +530,7 @@ public sealed class RunningApplicationSelectionControl : UserControl
         var selected = 0;
         var duplicate = 0;
         var invalid = 0;
+        var emulatorLauncher = 0;
         string? firstSelectedPath = null;
 
         _runningApplicationGrid.EndEdit();
@@ -538,6 +539,14 @@ public sealed class RunningApplicationSelectionControl : UserControl
             if (!TryResolveExecutablePath(path, out var executablePath))
             {
                 invalid++;
+                continue;
+            }
+
+            // The emulator window (dnplayer.exe, ...) carries no Android traffic, so a proxy on it
+            // changes nothing. Refuse it here instead of adding a row that silently does not work.
+            if (EmulatorLauncherProcesses.IsLauncherExecutablePath(executablePath))
+            {
+                emulatorLauncher++;
                 continue;
             }
 
@@ -574,6 +583,17 @@ public sealed class RunningApplicationSelectionControl : UserControl
         }
 
         UpdateManualExecutableStatus(added, selected, duplicate, invalid);
+
+        if (emulatorLauncher > 0)
+        {
+            MessageBox.Show(
+                this,
+                "Đây là file khởi chạy giả lập, gắn proxy vào file này sẽ không đổi IP trong giả lập.\n\n" +
+                "Hãy mở giả lập lên trước, bấm làm mới rồi chọn dòng giả lập (ví dụ \"LDPlayer\") ở đầu danh sách bên dưới.",
+                "Không thể thêm file khởi chạy giả lập",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        }
 
         if (invalid > 0)
         {

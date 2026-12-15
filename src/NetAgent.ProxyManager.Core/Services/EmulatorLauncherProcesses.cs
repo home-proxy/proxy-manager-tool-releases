@@ -15,7 +15,7 @@ public static class EmulatorLauncherProcesses
         new Dictionary<EmulatorKind, string[]>
         {
             [EmulatorKind.BlueStacks] = ["BlueStacks.exe", "HD-Agent.exe", "HD-Adb.exe", "HD-RunApp.exe", "BstkSVC.exe"],
-            [EmulatorKind.LDPlayer] = ["dnplayer.exe", "dnmultiplayer.exe"],
+            [EmulatorKind.LDPlayer] = ["dnplayer.exe", "dnmultiplayer.exe", "dnmultiplayerex.exe"],
             [EmulatorKind.MEmu] = ["MEmu.exe", "MEmuConsole.exe"],
             [EmulatorKind.Nox] = ["Nox.exe", "NoxMultiPlayer.exe"]
         };
