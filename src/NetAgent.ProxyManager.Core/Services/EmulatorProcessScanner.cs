@@ -326,7 +326,10 @@ public sealed partial class EmulatorProcessScanner : IEmulatorProcessScanner
         var match = LDPlayerIndexRegex().Match(instanceKey);
         if (match.Success && int.TryParse(match.Groups["index"].Value, out var index))
         {
-            return $"LDPlayer-{index + 1}";
+            // LDPlayer stores a name only once the user renames an instance. Until then it shows
+            // "LDPlayer" for index 0 and "LDPlayer-N" for index N, so the fallback must match that:
+            // a name that is off by one sends the user to check the IP in the wrong window.
+            return index == 0 ? "LDPlayer" : $"LDPlayer-{index}";
         }
 
         return FormatFallbackInstanceName("LDPlayer", instanceKey);
